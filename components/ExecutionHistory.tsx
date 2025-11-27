@@ -1,0 +1,153 @@
+'use client';
+
+import { Execution } from '@/lib/supabase';
+import { Clock, CheckCircle2, XCircle, Loader2, Pause } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import clsx from 'clsx';
+
+interface ExecutionHistoryProps {
+  executions: Execution[];
+}
+
+export default function ExecutionHistory({ executions }: ExecutionHistoryProps) {
+  const [isMounted, setIsMounted] = useState(false);
+
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
+  const getStatusIcon = (status: Execution['status']) => {
+    switch (status) {
+      case 'success':
+        return <CheckCircle2 className="w-4 h-4 text-status-success" />;
+      case 'error':
+        return <XCircle className="w-4 h-4 text-status-error" />;
+      case 'running':
+        return <Loader2 className="w-4 h-4 text-status-running animate-spin" />;
+      case 'waiting':
+        return <Pause className="w-4 h-4 text-status-inactive" />;
+    }
+  };
+
+  const getStatusColor = (status: Execution['status']) => {
+    switch (status) {
+      case 'success':
+        return 'bg-status-success/20 text-status-success';
+      case 'error':
+        return 'bg-status-error/20 text-status-error';
+      case 'running':
+        return 'bg-status-running/20 text-status-running';
+      case 'waiting':
+        return 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300';
+    }
+  };
+
+  const getModeIcon = (mode: Execution['mode']) => {
+    switch (mode) {
+      case 'manual':
+        return '👤';
+      case 'trigger':
+        return '⚡';
+      case 'webhook':
+        return '🔗';
+    }
+  };
+
+  const formatDuration = (started: string, finished?: string) => {
+    if (!finished) return 'In progress';
+    const duration = new Date(finished).getTime() - new Date(started).getTime();
+    const seconds = Math.floor(duration / 1000);
+    if (seconds < 60) return `${seconds}s`;
+    const minutes = Math.floor(seconds / 60);
+    return `${minutes}m ${seconds % 60}s`;
+  };
+
+  return (
+    <div className="bg-white dark:bg-dark-card rounded-lg border border-gray-200 dark:border-dark-border p-6">
+      <div className="flex items-center gap-2 mb-6">
+        <Clock className="w-5 h-5 text-primary-blue" />
+        <h2 className="text-lg font-semibold text-gray-900 dark:text-dark-text">
+          Recent Executions
+        </h2>
+        <span className="ml-auto text-xs text-gray-500 dark:text-dark-muted">
+          Last {executions.length} executions
+        </span>
+      </div>
+
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b border-gray-200 dark:border-dark-border">
+              <th className="text-left py-3 px-2 font-medium text-gray-700 dark:text-dark-text">
+                Workflow
+              </th>
+              <th className="text-left py-3 px-2 font-medium text-gray-700 dark:text-dark-text">
+                Status
+              </th>
+              <th className="text-left py-3 px-2 font-medium text-gray-700 dark:text-dark-text">
+                Mode
+              </th>
+              <th className="text-left py-3 px-2 font-medium text-gray-700 dark:text-dark-text">
+                Duration
+              </th>
+              <th className="text-left py-3 px-2 font-medium text-gray-700 dark:text-dark-text">
+                Started
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {executions.length === 0 ? (
+              <tr>
+                <td colSpan={5} className="text-center py-12 text-gray-500 dark:text-dark-muted">
+                  No executions found
+                </td>
+              </tr>
+            ) : (
+              executions.map((execution) => (
+                <tr
+                  key={execution.id}
+                  className="border-b border-gray-100 dark:border-dark-border/50 hover:bg-gray-50 dark:hover:bg-slate-700/50 transition-colors"
+                >
+                  <td className="py-3 px-2">
+                    <div className="font-medium text-gray-900 dark:text-dark-text">
+                      {execution.workflow_name}
+                    </div>
+                    {execution.error_message && (
+                      <div className="text-xs text-status-error mt-1 truncate max-w-xs">
+                        {execution.error_message}
+                      </div>
+                    )}
+                  </td>
+                  <td className="py-3 px-2">
+                    <div className="flex items-center gap-2">
+                      {getStatusIcon(execution.status)}
+                      <span
+                        className={clsx(
+                          'text-xs font-medium px-2 py-1 rounded-full',
+                          getStatusColor(execution.status)
+                        )}
+                      >
+                        {execution.status}
+                      </span>
+                    </div>
+                  </td>
+                  <td className="py-3 px-2">
+                    <span className="flex items-center gap-1 text-gray-700 dark:text-dark-muted">
+                      <span>{getModeIcon(execution.mode)}</span>
+                      <span className="capitalize">{execution.mode}</span>
+                    </span>
+                  </td>
+                  <td className="py-3 px-2 text-gray-700 dark:text-dark-muted">
+                    {isMounted ? formatDuration(execution.started_at, execution.finished_at) : '-'}
+                  </td>
+                  <td className="py-3 px-2 text-gray-700 dark:text-dark-muted">
+                    {isMounted ? new Date(execution.started_at).toLocaleString() : '-'}
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
