@@ -13,11 +13,12 @@ export interface Workflow {
 export interface Execution {
   id: string;
   workflow_id: string;
-  workflow_name: string;
+  execution_id: string;
+  workflow_name?: string;
   status: 'success' | 'error' | 'running' | 'waiting';
-  started_at: string;
-  finished_at?: string;
-  mode: 'manual' | 'trigger' | 'webhook';
+  finished_at: string;
+  created_at: string;
+  mode?: 'manual' | 'trigger' | 'webhook';
   error_message?: string;
 }
 
@@ -54,7 +55,12 @@ export async function getWorkflows(): Promise<Workflow[]> {
       .select('*')
       .order('updated_at', { ascending: false });
 
-    if (error) throw error;
+    if (error) {
+      console.error('Error fetching workflows:', error);
+      throw error;
+    }
+
+    console.log(`Fetched ${data?.length || 0} workflows from Supabase`);
     return data || [];
   } catch (error) {
     console.error('Error fetching workflows:', error);
@@ -63,16 +69,37 @@ export async function getWorkflows(): Promise<Workflow[]> {
 }
 
 // Fetch recent executions
-export async function getExecutions(limit: number = 50): Promise<Execution[]> {
+export async function getExecutions(limit: number = 150): Promise<Execution[]> {
   try {
     const { data, error } = await supabase
       .from('executions')
-      .select('*')
-      .order('started_at', { ascending: false })
+      .select(`
+        *,
+        workflows (
+          name
+        )
+      `)
+      .order('finished_at', { ascending: false })
       .limit(limit);
 
-    if (error) throw error;
-    return data || [];
+    if (error) {
+      console.error('Error fetching executions:', error);
+      throw error;
+    }
+
+    // Transform the data to flatten the workflow name
+    const executions = data?.map((execution: any) => ({
+      ...execution,
+      workflow_name: execution.workflows?.name || 'Unknown Workflow',
+      workflows: undefined, // Remove the nested object
+    })) || [];
+
+    console.log(`Fetched ${executions.length} executions from Supabase`);
+    if (executions.length > 0) {
+      console.log('Sample execution:', executions[0]);
+    }
+
+    return executions;
   } catch (error) {
     console.error('Error fetching executions:', error);
     return [];
@@ -88,7 +115,12 @@ export async function getAlerts(acknowledged: boolean = false): Promise<Alert[]>
       .eq('acknowledged', acknowledged)
       .order('created_at', { ascending: false });
 
-    if (error) throw error;
+    if (error) {
+      console.error('Error fetching alerts:', error);
+      throw error;
+    }
+
+    console.log(`Fetched ${data?.length || 0} alerts from Supabase (acknowledged: ${acknowledged})`);
     return data || [];
   } catch (error) {
     console.error('Error fetching alerts:', error);
@@ -121,9 +153,12 @@ export async function getExecutionStats(hours: number = 24): Promise<ExecutionSt
     const { data, error } = await supabase
       .from('executions')
       .select('status')
-      .gte('started_at', cutoffDate.toISOString());
+      .gte('finished_at', cutoffDate.toISOString());
 
-    if (error) throw error;
+    if (error) {
+      console.error('Error fetching execution stats:', error);
+      throw error;
+    }
 
     const stats: ExecutionStats = {
       success: 0,
@@ -138,6 +173,8 @@ export async function getExecutionStats(hours: number = 24): Promise<ExecutionSt
       }
     });
 
+    console.log(`Calculated execution stats for last ${hours} hours:`, stats);
+    console.log(`Total executions counted: ${data?.length || 0}`);
     return stats;
   } catch (error) {
     console.error('Error fetching execution stats:', error);

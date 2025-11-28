@@ -35,13 +35,21 @@ export default function Dashboard() {
 
   const fetchAllData = async () => {
     setIsRefreshing(true);
+    console.log('Fetching dashboard data...');
     try {
       const [workflowsData, executionsData, alertsData, statsData] = await Promise.all([
         getWorkflows(),
-        getExecutions(50),
+        getExecutions(150),
         getAlerts(false),
         getExecutionStats(24),
       ]);
+
+      console.log('Data fetched:', {
+        workflows: workflowsData.length,
+        executions: executionsData.length,
+        alerts: alertsData.length,
+        stats: statsData,
+      });
 
       setWorkflows(workflowsData);
       setExecutions(executionsData);

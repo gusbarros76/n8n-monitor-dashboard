@@ -41,7 +41,8 @@ export default function ExecutionHistory({ executions }: ExecutionHistoryProps) 
     }
   };
 
-  const getModeIcon = (mode: Execution['mode']) => {
+  const getModeIcon = (mode?: Execution['mode']) => {
+    if (!mode) return '⚙️';
     switch (mode) {
       case 'manual':
         return '👤';
@@ -49,16 +50,24 @@ export default function ExecutionHistory({ executions }: ExecutionHistoryProps) 
         return '⚡';
       case 'webhook':
         return '🔗';
+      default:
+        return '⚙️';
     }
   };
 
-  const formatDuration = (started: string, finished?: string) => {
-    if (!finished) return 'In progress';
-    const duration = new Date(finished).getTime() - new Date(started).getTime();
-    const seconds = Math.floor(duration / 1000);
-    if (seconds < 60) return `${seconds}s`;
-    const minutes = Math.floor(seconds / 60);
-    return `${minutes}m ${seconds % 60}s`;
+  const formatRelativeTime = (timestamp: string) => {
+    const now = new Date().getTime();
+    const past = new Date(timestamp).getTime();
+    const diffMs = now - past;
+    const diffMins = Math.floor(diffMs / 60000);
+    const diffHours = Math.floor(diffMins / 60);
+    const diffDays = Math.floor(diffHours / 24);
+
+    if (diffMins < 1) return 'Just now';
+    if (diffMins < 60) return `${diffMins}m ago`;
+    if (diffHours < 24) return `${diffHours}h ago`;
+    if (diffDays < 7) return `${diffDays}d ago`;
+    return new Date(timestamp).toLocaleDateString();
   };
 
   return (
@@ -84,13 +93,13 @@ export default function ExecutionHistory({ executions }: ExecutionHistoryProps) 
                 Status
               </th>
               <th className="text-left py-3 px-2 font-medium text-gray-700 dark:text-dark-text">
-                Mode
+                Execution ID
               </th>
               <th className="text-left py-3 px-2 font-medium text-gray-700 dark:text-dark-text">
-                Duration
+                Finished
               </th>
               <th className="text-left py-3 px-2 font-medium text-gray-700 dark:text-dark-text">
-                Started
+                Time
               </th>
             </tr>
           </thead>
@@ -109,7 +118,7 @@ export default function ExecutionHistory({ executions }: ExecutionHistoryProps) 
                 >
                   <td className="py-3 px-2">
                     <div className="font-medium text-gray-900 dark:text-dark-text">
-                      {execution.workflow_name}
+                      {execution.workflow_name || 'Unknown Workflow'}
                     </div>
                     {execution.error_message && (
                       <div className="text-xs text-status-error mt-1 truncate max-w-xs">
@@ -131,16 +140,15 @@ export default function ExecutionHistory({ executions }: ExecutionHistoryProps) 
                     </div>
                   </td>
                   <td className="py-3 px-2">
-                    <span className="flex items-center gap-1 text-gray-700 dark:text-dark-muted">
-                      <span>{getModeIcon(execution.mode)}</span>
-                      <span className="capitalize">{execution.mode}</span>
+                    <span className="text-xs font-mono text-gray-600 dark:text-dark-muted">
+                      {execution.execution_id.substring(0, 8)}...
                     </span>
                   </td>
                   <td className="py-3 px-2 text-gray-700 dark:text-dark-muted">
-                    {isMounted ? formatDuration(execution.started_at, execution.finished_at) : '-'}
+                    {isMounted ? new Date(execution.finished_at).toLocaleString() : '-'}
                   </td>
                   <td className="py-3 px-2 text-gray-700 dark:text-dark-muted">
-                    {isMounted ? new Date(execution.started_at).toLocaleString() : '-'}
+                    {isMounted ? formatRelativeTime(execution.finished_at) : '-'}
                   </td>
                 </tr>
               ))
